@@ -9,11 +9,21 @@
   const dstr = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   const today = () => dstr(new Date());
   const DAY = 864e5;
-  const APP_V = 'zizhen-2026-10-22f';
+  const APP_V = 'zizhen-2026-10-26a';
   const CFG = window.ZZ_CONFIG || {};
   const API = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(CFG.api || '') || /^http:\/\/localhost:\d+\//.test(CFG.api || '') ? CFG.api : '';
   const OBX = 'zizhen-outbox', FIXK = 'zizhen-fixes';
   const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  // MCQ options are shuffled on screen; explanations name options by their authored letter. Rewrite those letters
+  // to the displayed ones ("GCE A" and the "A孰与B" pattern are not option letters).
+  const relabel = (w, order) => {
+    if (!w || !order) return w || '';
+    const L = 'ABCD', keep = [];
+    w = w.replace(/GCE ?A|A孰与B/g, m => { keep.push(m); return '\u0000' + (keep.length - 1) + '\u0000'; });
+    w = w.replace(/(^|[^A-Za-z])([A-D](?:\s*、\s*[A-D])*)(?![A-Za-z])/g, (_, pre, seq) =>
+      pre + seq.split(/\s*、\s*/).map(x => L[order.indexOf(L.indexOf(x))]).sort().join('、'));
+    return w.replace(/\u0000(\d+)\u0000/g, (_, i) => keep[+i]);
+  };
   const hash = s => { let h = 2166136261; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
   const marked = s => esc(s).replace(/⟨([^⟩]+)⟩/g, '<span class="dot">$1</span>');
   const markedU = s => esc(s).replace(/⟨([^⟩]+)⟩/g, '<span class="u">$1</span>');
@@ -373,7 +383,7 @@
       '<ul class="opts">' + sess.order.map((oi, j) => {
         let cls = ''; if (done) { if (oi === q.a) cls = ' ok'; else if (oi === r.pick) cls = ' bad'; }
         return '<li><button class="opt' + cls + '" data-o="' + oi + '"' + (done ? ' disabled' : '') + '><span class="L">' + 'ABCD'[j] + '</span>' + optHTML(q, q.o[oi]) + '</button></li>'; }).join('') + '</ul>' +
-      (done ? '<div class="fb ' + (r.ok ? 'ok' : 'bad') + '" role="status"><h3>' + (r.ok ? '答对了' : '答错了，正确答案是 ' + 'ABCD'[sess.order.indexOf(q.a)]) + '</h3><p>' + esc(q.why) + '</p>' + (API ? '<p class="rep-line"><button class="linkbtn" data-rep="mcq">这题有问题？报错</button></p>' : '') + '</div><div class="actions"><button class="btn primary" id="mq-next">' + (sess.i + 1 < sess.qs.length ? '下一题' : '看结果') + '</button></div>' : '') + '</div>';
+      (done ? '<div class="fb ' + (r.ok ? 'ok' : 'bad') + '" role="status"><h3>' + (r.ok ? '答对了' : '答错了，正确答案是 ' + 'ABCD'[sess.order.indexOf(q.a)]) + '</h3><p>' + esc(relabel(q.why, sess.order)) + '</p>' + (API ? '<p class="rep-line"><button class="linkbtn" data-rep="mcq">这题有问题？报错</button></p>' : '') + '</div><div class="actions"><button class="btn primary" id="mq-next">' + (sess.i + 1 < sess.qs.length ? '下一题' : '看结果') + '</button></div>' : '') + '</div>';
     $('#mq-back').onclick = () => go('read/' + sess.tid);
     if (!done) $$('.opt').forEach(b => b.onclick = () => {
       const pick = +b.dataset.o, ok = pick === q.a;
@@ -772,5 +782,5 @@
     route();
     flushSoon(2500);
   })();
-  window.ZZapp = { autoMark, splitAns, state: () => S, applyFixes };
+  window.ZZapp = { autoMark, splitAns, state: () => S, applyFixes, relabel };
 })();
